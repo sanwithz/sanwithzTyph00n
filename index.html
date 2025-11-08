@@ -26,7 +26,7 @@
     }
     main {
       padding: 1.5rem;
-      max-width: 1100px;
+      max-width: 100%;
       margin: 0 auto;
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -423,46 +423,8 @@
       tableContainer.innerHTML = '';
       tableContainer.appendChild(table);
       tableContainer.style.display = 'block';
-
-      const joined = plainTexts.join('\n');
-      const maybe = buildThaiScheduleTable(joined);
-      if (maybe) {
-        const hr = document.createElement('hr');
-        hr.style.margin = '0.85rem 0';
-        tableContainer.appendChild(hr);
-        tableContainer.appendChild(maybe);
-      }
+      // no extra schedule table appended
     }
-
-    function buildThaiScheduleTable(text) {
-      const dayLabels = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.'];
-      const found = dayLabels.some(d => text.includes(d));
-      if (!found) return null;
-      const times = ['08.30-09.30','09.30-10.30','10.30-11.30','11.30-12.30','12.30-13.30','13.30-14.30','14.30-15.30','15.30-16.30','17.30-18.30'];
-      const table = document.createElement('table');
-      table.style.width = '100%';
-      table.style.borderCollapse = 'collapse';
-      const thead = document.createElement('thead');
-      let headerHtml = '<tr><th style="border:1px solid #d1d5db; padding:.35rem;">วัน/เวลา</th>';
-      times.forEach(t => {
-        headerHtml += `<th style="border:1px solid #d1d5db; padding:.35rem;">${t}</th>`;
-      });
-      headerHtml += '</tr>';
-      thead.innerHTML = headerHtml;
-      table.appendChild(thead);
-      const tbody = document.createElement('tbody');
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      dayLabels.forEach(day => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `<td style="border:1px solid #d1d5db; padding:.35rem; white-space:nowrap;">${day}</td>`;
-        times.forEach(() => {
-          tr.innerHTML += '<td style="border:1px solid #d1d5db; padding:.35rem; min-width:95px;"></td>';
-        });
-        tbody.appendChild(tr);
-      });
-      table.appendChild(tbody);
-      return table;
-    }
-  </script>
+</script>
 </body>
 </html>
