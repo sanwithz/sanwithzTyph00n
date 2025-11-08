@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenTyphoon OCR Webapp (Debuggable)</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --danger: #b91c1c;
+    }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+    }
+    header {
+      background: #111827;
+      color: white;
+      padding: 1rem 1.5rem;
+    }
+    main {
+      padding: 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      padding: 1rem 1.2rem 1.2rem;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+    input[type="text"], input[type="number"], textarea {
+      width: 100%;
+      padding: 0.45rem 0.5rem;
+      border: 1px solid #d1d5db;
+      border-radius: 0.375rem;
+      font-size: 0.875rem;
+    }
+    input[type="file"] {
+      margin-top: 0.35rem;
+    }
+    .inline-inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px,1fr));
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    button {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.55rem 1rem;
+      border-radius: 0.375rem;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    button.secondary {
+      background: #1f2937;
+    }
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 0.75rem;
+      border-radius: 0.5rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      font-size: 0.8rem;
+      min-height: 280px;
+    }
+    .small {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .error-text {
+      color: var(--danger);
+      font-size: 0.78rem;
+      margin-top: 0.5rem;
+      white-space: pre-wrap;
+    }
+    .flex-row {
+      display: flex;
+      gap: .5rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>OpenTyphoon OCR Webapp</h1>
+    <p style="margin-top: 0.25rem; font-size: 0.85rem; opacity: 0.8;">Upload image/PDF → call https://api.opentyphoon.ai/v1/ocr → display extracted text (with error details)</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2 style="margin-top: 0;">1. Settings</h2>
+      <p class="small">Paste your API key and upload one image/PDF. Key stays in browser.</p>
+      <label for="apiKey">API Key</label>
+      <input type="text" id="apiKey" placeholder="sk-..." value="sk-FohQ9wx4wykpOvnumlzt4gLYXkH3Nh1SNQWPmlL01rF9G2cn" />
+      <div style="margin-top: 0.75rem;">
+        <label for="imageInput">Image/PDF</label>
+        <input type="file" id="imageInput" accept="image/*,.pdf" />
+      </div>
+      <div style="margin-top: 1rem;"><strong>Advanced params</strong></div>
+      <div class="inline-inputs">
+        <div>
+          <label for="taskType">task_type</label>
+          <input type="text" id="taskType" value="structure" />
+        </div>
+        <div>
+          <label for="maxTokens">max_tokens</label>
+          <input type="number" id="maxTokens" value="16000" />
+        </div>
+        <div>
+          <label for="temperature">temperature</label>
+          <input type="number" id="temperature" step="0.1" value="0.1" />
+        </div>
+        <div>
+          <label for="topP">top_p</label>
+          <input type="number" id="topP" step="0.1" value="0.6" />
+        </div>
+        <div>
+          <label for="repetitionPenalty">repetition_penalty</label>
+          <input type="number" id="repetitionPenalty" step="0.1" value="1.2" />
+        </div>
+      </div>
+      <p class="small" style="margin-top: 0.3rem;">Pages (optional): leave empty for all pages. Examples: <code>[1,2]</code>, <code>[null]</code>.</p>
+      <label for="pages">pages (JSON)</label>
+      <input type="text" id="pages" placeholder="[null] or [1,2]" />
+      <div style="margin-top: 1.1rem;" class="flex-row">
+        <button id="runBtn">Run OCR</button>
+        <button id="mockBtn" type="button" class="secondary">Run mock test</button>
+        <button id="mockScheduleBtn" type="button" class="secondary">Mock schedule</button>
+        <span id="status" class="small">Idle</span>
+      </div>
+      <p class="error-text" id="error"></p>
+    </section>
+    <section class="card">
+      <h2 style="margin-top: 0;">2. Output</h2>
+      <div id="tableContainer" style="overflow-x: auto; margin-bottom: .75rem; display:none;"></div>
+      <pre id="output">No output yet.</pre>
+    </section>
+  </main>
+  <script>
+    // --- CORE CALL ---
+    async function extractTextFromImage(imageFile, apiKey, taskType, maxTokens, temperature, topP, repetitionPenalty, pages = null) {
+      const formData = new FormData();
+      formData.append('file', imageFile);
+      formData.append('task_type', taskType);
+      formData.append('max_tokens', maxTokens.toString());
+      formData.append('temperature', temperature.toString());
+      formData.append('top_p', topP.toString());
+      formData.append('repetition_penalty', repetitionPenalty.toString());
+      if (pages) {
+        formData.append('pages', JSON.stringify(pages));
+      }
+
+      try {
+        const response = await fetch('https://api.opentyphoon.ai/v1/ocr', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: formData,
+        });
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          return {
+            success: false,
+            error: `HTTP ${response.status}\n${errorText || 'No error body returned from server.'}`,
+            raw: errorText
+          };
+        }
+
+        const result = await response.json();
+        const extractedTexts = [];
+        for (const pageResult of result.results || []) {
+          if (pageResult.success && pageResult.message) {
+            let content = pageResult?.message?.choices?.[0]?.message?.content || '';
+            if (!content && typeof pageResult.message === 'string') {
+              content = pageResult.message;
+            }
+            try {
+              const parsedContent = JSON.parse(content);
+              content = parsedContent.natural_text || JSON.stringify(parsedContent, null, 2);
+            } catch (_) {
+              // not JSON
+            }
+            extractedTexts.push(content);
+          } else if (!pageResult.success) {
+            extractedTexts.push(`Page error: ${pageResult.error || 'Unknown error'}`);
+          }
+        }
+
+        return {
+          success: true,
+          text: extractedTexts.join('\n'),
+          raw: result
+        };
+      } catch (error) {
+        return {
+          success: false,
+          error: `Network/JS Error: ${error.message}`,
+          raw: null
+        };
+      }
+    }
+
+    // --- DOM WIRES ---
+    const runBtn = document.getElementById('runBtn');
+    const mockBtn = document.getElementById('mockBtn');
+    const mockScheduleBtn = document.getElementById('mockScheduleBtn');
+    const statusEl = document.getElementById('status');
+    const outputEl = document.getElementById('output');
+    const tableContainer = document.getElementById('tableContainer');
+    const errorEl = document.getElementById('error');
+
+    runBtn.addEventListener('click', async () => {
+      errorEl.textContent = '';
+      const apiKey = document.getElementById('apiKey').value.trim();
+      const fileInput = document.getElementById('imageInput');
+      const imageFile = fileInput.files[0];
+      const taskType = document.getElementById('taskType').value || 'structure';
+      const maxTokens = Number(document.getElementById('maxTokens').value) || 16000;
+      const temperature = Number(document.getElementById('temperature').value) || 0.1;
+      const topP = Number(document.getElementById('topP').value) || 0.6;
+      const repetitionPenalty = Number(document.getElementById('repetitionPenalty').value) || 1.2;
+      const pagesRaw = document.getElementById('pages').value.trim();
+
+      if (!apiKey) {
+        errorEl.textContent = 'API key is required.';
+        return;
+      }
+      if (!imageFile) {
+        errorEl.textContent = 'Please choose an image or PDF file.';
+        return;
+      }
+
+      let pages = null;
+      if (pagesRaw) {
+        try {
+          pages = JSON.parse(pagesRaw);
+        } catch (e) {
+          errorEl.textContent = 'pages must be valid JSON, e.g. [null] or [1,2]';
+          return;
+        }
+      }
+
+      runBtn.disabled = true;
+      statusEl.textContent = 'Running…';
+      outputEl.textContent = '';
+
+      const result = await extractTextFromImage(
+        imageFile,
+        apiKey,
+        taskType,
+        maxTokens,
+        temperature,
+        topP,
+        repetitionPenalty,
+        pages
+      );
+
+      if (result.success) {
+        renderTableFromRaw(result.raw);
+        outputEl.textContent = result.text || 'No text returned.';
+      } else {
+        outputEl.textContent = 'Error while calling API.';
+        errorEl.textContent = result.error;
+      }
+      statusEl.textContent = 'Done';
+      runBtn.disabled = false;
+    });
+
+    // --- TEST CASES ---
+    const MOCK_SUCCESS = {
+      results: [
+        {
+          success: true,
+          message: {
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    natural_text: "This is extracted text from page 1.",
+                    other_field: "ignored"
+                  })
+                }
+              }
+            ]
+          }
+        },
+        {
+          success: true,
+          message: {
+            choices: [
+              {
+                message: {
+                  content: "Plain text from page 2."
+                }
+              }
+            ]
+          }
+        }
+      ]
+    };
+
+    const MOCK_ERROR = {
+      success: false,
+      error: "HTTP 401 Unauthorized"
+    };
+
+    const MOCK_SCHEDULE = {
+      results: [
+        {
+          success: true,
+          message: {
+            choices: [
+              {
+                message: {
+                  content: "จ. ประชุม\nอ. ว30216,6/1,715\nพ. ว33214,6/3,725\nพฤ. ว30202,4/13,418\nศ. ว33214,6/3,725"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    };
+
+    mockBtn.addEventListener('click', () => {
+      const extractedTexts = [];
+      for (const pageResult of MOCK_SUCCESS.results || []) {
+        if (pageResult.success && pageResult.message) {
+          let content = pageResult.message.choices[0].message.content;
+          try {
+            const parsed = JSON.parse(content);
+            content = parsed.natural_text || content;
+          } catch (_) {}
+          extractedTexts.push(content);
+        }
+      }
+      outputEl.textContent = extractedTexts.join('\n');
+      errorEl.textContent = '';
+      renderTableFromRaw(MOCK_SUCCESS);
+      statusEl.textContent = 'Mock test: success';
+    });
+
+    mockScheduleBtn.addEventListener('click', () => {
+      outputEl.textContent = 'Schedule mock loaded.';
+      errorEl.textContent = '';
+      renderTableFromRaw(MOCK_SCHEDULE);
+      statusEl.textContent = 'Mock schedule: success';
+    });
+
+    function renderTableFromRaw(raw) {
+      if (!raw || !Array.isArray(raw.results)) {
+        tableContainer.style.display = 'none';
+        return;
+      }
+      const rows = [];
+      const plainTexts = [];
+      raw.results.forEach((pageResult, idx) => {
+        let content = '';
+        if (pageResult.success && pageResult.message) {
+          content = pageResult?.message?.choices?.[0]?.message?.content || '';
+          try {
+            const parsed = JSON.parse(content);
+            content = parsed.natural_text || JSON.stringify(parsed);
+          } catch (_) {}
+        } else if (!pageResult.success) {
+          content = `Error: ${pageResult.error || 'Unknown error'}`;
+        }
+        rows.push({ page: idx + 1, status: pageResult.success ? 'success' : 'error', text: content });
+        if (content) plainTexts.push(content);
+      });
+
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+      const thead = document.createElement('thead');
+      thead.innerHTML = `<tr>
+        <th style="border:1px solid #d1d5db; padding:.35rem; text-align:left;">Page</th>
+        <th style="border:1px solid #d1d5db; padding:.35rem; text-align:left;">Status</th>
+        <th style="border:1px solid #d1d5db; padding:.35rem; text-align:left;">Extracted Text</th>
+      </tr>`;
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      rows.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td style="border:1px solid #d1d5db; padding:.35rem; vertical-align: top;">${r.page}</td>
+          <td style="border:1px solid #d1d5db; padding:.35rem; vertical-align: top;">${r.status}</td>
+          <td style="border:1px solid #d1d5db; padding:.35rem; white-space: pre-wrap;">${r.text}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      tableContainer.innerHTML = '';
+      tableContainer.appendChild(table);
+      tableContainer.style.display = 'block';
+
+      const joined = plainTexts.join('\n');
+      const maybe = buildThaiScheduleTable(joined);
+      if (maybe) {
+        const hr = document.createElement('hr');
+        hr.style.margin = '0.85rem 0';
+        tableContainer.appendChild(hr);
+        tableContainer.appendChild(maybe);
+      }
+    }
+
+    function buildThaiScheduleTable(text) {
+      const dayLabels = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.'];
+      const found = dayLabels.some(d => text.includes(d));
+      if (!found) return null;
+      const times = ['08.30-09.30','09.30-10.30','10.30-11.30','11.30-12.30','12.30-13.30','13.30-14.30','14.30-15.30','15.30-16.30','17.30-18.30'];
+      const table = document.createElement('table');
+      table.style.width = '100%';
+      table.style.borderCollapse = 'collapse';
+      const thead = document.createElement('thead');
+      let headerHtml = '<tr><th style="border:1px solid #d1d5db; padding:.35rem;">วัน/เวลา</th>';
+      times.forEach(t => {
+        headerHtml += `<th style="border:1px solid #d1d5db; padding:.35rem;">${t}</th>`;
+      });
+      headerHtml += '</tr>';
+      thead.innerHTML = headerHtml;
+      table.appendChild(thead);
+      const tbody = document.createElement('tbody');
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      dayLabels.forEach(day => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style="border:1px solid #d1d5db; padding:.35rem; white-space:nowrap;">${day}</td>`;
+        times.forEach(() => {
+          tr.innerHTML += '<td style="border:1px solid #d1d5db; padding:.35rem; min-width:95px;"></td>';
+        });
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      return table;
+    }
+  </script>
+</body>
+</html>
